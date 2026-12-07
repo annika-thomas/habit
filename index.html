@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Habit</title>
+
+  <!-- Home-screen app settings for iOS -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Habit">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="circle-btn" id="menuBtn" aria-label="Menu">
+      <svg viewBox="0 0 28 28" width="34" height="34" aria-hidden="true">
+        <line x1="2" y1="9.5" x2="26" y2="9.5" />
+        <line x1="2" y1="18.5" x2="26" y2="18.5" />
+      </svg>
+    </button>
+    <button class="circle-btn" id="addBtn" aria-label="Add habit">
+      <svg viewBox="0 0 28 28" width="30" height="30" aria-hidden="true">
+        <line x1="14" y1="1" x2="14" y2="27" />
+        <line x1="1" y1="14" x2="27" y2="14" />
+      </svg>
+    </button>
+  </header>
+
+  <main class="content">
+    <div class="title-row">
+      <h1 id="title">Habit</h1>
+      <div class="days" id="days"></div>
+    </div>
+
+    <ul class="habits" id="habits"></ul>
+
+    <div class="empty" id="empty">
+      <p>There are no habits yet.<br>Tap + button to add your first habit</p>
+    </div>
+  </main>
+
+  <!-- Bottom sheet (used for add / edit / menu) -->
+  <div class="backdrop" id="backdrop" hidden></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" hidden>
+    <div class="sheet-grabber"></div>
+    <div id="sheetBody"></div>
+  </div>
+
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+
+  <script src="app.js"></script>
+</body>
+</html>
