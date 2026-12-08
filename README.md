@@ -17,4 +17,5 @@ use **☰ → Export backup** to save a copy.
 - Tap a circle to tick a day off; tap again to undo.
 - Pick a color for each habit when adding it; its check marks use that color.
 - Tap a habit's name to change its name or color, reorder, delete, or see its streak.
+- The **Analytics** tab shows each habit's strength score, month/year change, a strength chart, and a history calendar (tap days to fill in past check-ins).
 - Swipe right on the list to see earlier days; tap **Habit** to jump back to today.

@@ -34,7 +34,7 @@
     </button>
   </header>
 
-  <main class="content">
+  <main class="content" id="habitsView">
     <div class="title-row">
       <h1 id="title">Habit</h1>
       <div class="days" id="days"></div>
@@ -46,6 +46,24 @@
       <p>There are no habits yet.<br>Tap + button to add your first habit</p>
     </div>
   </main>
+
+  <main class="content" id="statsView" hidden>
+    <div class="title-row">
+      <h1>Analytics</h1>
+    </div>
+    <div id="stats"></div>
+  </main>
+
+  <nav class="tabbar" role="tablist">
+    <button class="tab active" data-tab="habits" role="tab" aria-selected="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="7" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="5" cy="17" r="1.6"/><line x1="9.5" y1="7" x2="20" y2="7"/><line x1="9.5" y1="12" x2="20" y2="12"/><line x1="9.5" y1="17" x2="20" y2="17"/></svg>
+      <span>Habits</span>
+    </button>
+    <button class="tab" data-tab="stats" role="tab" aria-selected="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 17 8.5 11 13 14 21 6"/><line x1="3" y1="21" x2="21" y2="21"/></svg>
+      <span>Analytics</span>
+    </button>
+  </nav>
 
   <!-- Bottom sheet (used for add / edit / menu) -->
   <div class="backdrop" id="backdrop" hidden></div>

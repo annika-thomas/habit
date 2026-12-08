@@ -26,6 +26,11 @@
     }
     return best;
   };
+  // Light colors are darkened when drawn as lines/rings on white so they stay visible.
+  const accent = (hex) => {
+    if (checkInk(hex) === '#ffffff') return hex;
+    return '#' + rgb(hex).map((v) => Math.round(v * 0.62).toString(16).padStart(2, '0')).join('');
+  };
   // Light colors get a dark check mark so it stays visible.
   const checkInk = (hex) => {
     const [r, g, b] = rgb(hex);
@@ -131,6 +136,7 @@
       </li>`).join('');
 
     els.empty.hidden = state.habits.length > 0;
+    if (currentTab === 'stats') renderStats();
   }
 
   // ---------- Sheet ----------
@@ -228,6 +234,7 @@
 
     openSheet(`
       <h2>${escapeHtml(habit.name)}</h2>
+      <button class="list-btn" data-do="stats">View analytics <small>›</small></button>
       <button class="list-btn" data-do="rename">Name &amp; color <span class="dot" style="--c:${validColor(habit.color)}"></span></button>
       <div class="row-actions">
         <button class="list-btn" data-do="up" ${idx === 0 ? 'disabled style="opacity:.4"' : ''}>Move up</button>
@@ -242,6 +249,7 @@
         if (!btn || btn.disabled) return;
         const action = btn.dataset.do;
         if (action === 'close') return closeSheet();
+        if (action === 'stats') { closeSheet(); return showTab('stats', id); }
         if (action === 'rename') {
           return nameSheet({
             title: 'Edit Habit',
@@ -344,6 +352,231 @@
       alert("That file doesn't look like a Habit backup.");
     }
   });
+
+  // ---------- Analytics ----------
+
+  const statsEls = { view: $('statsView'), habitsView: $('habitsView'), body: $('stats') };
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const CAL_DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+  // Habit strength: an exponentially weighted average of completions with a 14-day half-life.
+  const DECAY = Math.pow(0.5, 1 / 14);
+  const DAY_MS = 86400000;
+
+  let currentTab = 'habits';
+  let statsHabitId = null;
+  let statsRange = 'month';
+  let calMonth = null; // first day of the month shown in the history calendar
+
+  const parseKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / DAY_MS);
+
+  function habitStart(habit) {
+    const keys = Object.keys(habit.done).sort();
+    let start = habit.created ? parseKey(habit.created) : null;
+    if (keys.length && (!start || keys[0] < key(start))) start = parseKey(keys[0]);
+    return start || startOfDay(new Date());
+  }
+
+  // Returns { start, scores } where scores[i] is the strength (0..1) at start + i days, up to today.
+  function strengthSeries(habit) {
+    const start = habitStart(habit);
+    const today = startOfDay(new Date());
+    const n = daysBetween(start, today);
+    const scores = [];
+    let s = 0;
+    for (let i = 0; i <= n; i++) {
+      const d = addDays(start, i);
+      const done = !!habit.done[key(d)];
+      // An unticked "today" isn't a miss yet.
+      if (i === n && !done) { scores.push(s); break; }
+      s = s * DECAY + (done ? 1 - DECAY : 0);
+      scores.push(s);
+    }
+    return { start, scores };
+  }
+
+  function scoreAt(series, daysAgo) {
+    const i = series.scores.length - 1 - daysAgo;
+    return i >= 0 ? series.scores[i] : 0;
+  }
+
+  function bestStreak(habit) {
+    const keys = Object.keys(habit.done).sort();
+    let best = 0, run = 0, prev = null;
+    for (const k of keys) {
+      const d = parseKey(k);
+      run = prev && daysBetween(prev, d) === 1 ? run + 1 : 1;
+      best = Math.max(best, run);
+      prev = d;
+    }
+    return best;
+  }
+
+  const pct = (x) => Math.round(x * 100);
+  const signed = (x) => (x > 0 ? '+' : x < 0 ? '−' : '±') + Math.abs(x) + '%';
+  const ddmm = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+  function chartSvg(habit, series) {
+    const color = validColor(habit.color);
+    const W = 340, H = 190, L = 30, R = 12, T = 12, B = 28;
+    const today = startOfDay(new Date());
+    const range = statsRange === 'month' ? 30 : 360;
+    const count = statsRange === 'month' ? 11 : 13;
+    // Don't plot the time before the habit existed (but always show at least a week).
+    const span = Math.max(6, Math.min(range, series.scores.length - 1));
+    const pts = [];
+    for (let i = count - 1; i >= 0; i--) {
+      const ago = Math.round((span * i) / (count - 1));
+      if (pts.length && pts[pts.length - 1].ago === ago) continue;
+      pts.push({ ago, v: scoreAt(series, ago) });
+    }
+    const maxAgo = pts[0].ago || 1;
+    const x = (ago) => L + (W - L - R) * (1 - ago / maxAgo);
+    const y = (v) => T + (H - T - B) * (1 - v);
+
+    let g = '';
+    for (const v of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+      g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/>`;
+      g += `<text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end" class="axis">${pct(v)}</text>`;
+    }
+    const labelIdx = [0, Math.round((pts.length - 1) / 3), Math.round(2 * (pts.length - 1) / 3), pts.length - 1];
+    for (const i of new Set(labelIdx)) {
+      const p = pts[i];
+      g += `<text x="${x(p.ago)}" y="${H - 8}" text-anchor="middle" class="axis">${ddmm(addDays(today, -p.ago))}</text>`;
+    }
+    const line = pts.map((p) => `${x(p.ago).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+    const dots = pts.map((p) => `<circle cx="${x(p.ago).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="4"/>`).join('');
+    return `<svg class="chart" viewBox="0 0 ${W} ${H}" style="--c:${accent(color)}">${g}
+      <polyline points="${line}" class="line"/><g class="pts">${dots}</g></svg>`;
+  }
+
+  function calendarHtml(habit) {
+    const color = validColor(habit.color);
+    const today = startOfDay(new Date());
+    const first = calMonth;
+    const lead = (first.getDay() + 6) % 7; // Monday-first
+    const daysIn = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    let cells = '';
+    for (let i = 0; i < lead; i++) cells += '<span></span>';
+    for (let d = 1; d <= daysIn; d++) {
+      const date = new Date(first.getFullYear(), first.getMonth(), d);
+      const k = key(date);
+      const cls = ['cal-day'];
+      if (habit.done[k]) cls.push('on');
+      if (date > today) cls.push('future');
+      if (k === key(today)) cls.push('today');
+      cells += `<button class="${cls.join(' ')}" data-day="${k}" ${date > today ? 'disabled' : ''}>${d}</button>`;
+    }
+    const atCurrent = first.getFullYear() === today.getFullYear() && first.getMonth() === today.getMonth();
+    return `
+      <div class="cal" style="--c:${accent(color)}">
+        <div class="cal-head">
+          <button class="cal-nav" data-cal="-1" aria-label="Previous month">‹</button>
+          <span>${MONTHS[first.getMonth()]} ${first.getFullYear()}</span>
+          <button class="cal-nav" data-cal="1" aria-label="Next month" ${atCurrent ? 'disabled' : ''}>›</button>
+        </div>
+        <div class="cal-grid">
+          ${CAL_DAYS.map((d) => `<span class="cal-wd">${d}</span>`).join('')}
+          ${cells}
+        </div>
+      </div>`;
+  }
+
+  function renderStats() {
+    if (!state.habits.length) {
+      statsEls.body.innerHTML = '<div class="empty"><p>No analytics yet.<br>Add a habit to start tracking</p></div>';
+      return;
+    }
+    let habit = state.habits.find((h) => h.id === statsHabitId) || state.habits[0];
+    statsHabitId = habit.id;
+    if (!calMonth) { const t = new Date(); calMonth = new Date(t.getFullYear(), t.getMonth(), 1); }
+
+    const color = validColor(habit.color);
+    const series = strengthSeries(habit);
+    const now = scoreAt(series, 0);
+    const monthDelta = pct(now) - pct(scoreAt(series, 30));
+    const yearDelta = pct(now) - pct(scoreAt(series, 365));
+    const total = Object.keys(habit.done).length;
+    const cur = streak(habit);
+    const best = bestStreak(habit);
+
+    statsEls.body.innerHTML = `
+      <div class="chips">
+        ${state.habits.map((h) => `<button class="chip${h.id === habit.id ? ' on' : ''}" data-habit="${h.id}"
+            style="--c:${validColor(h.color)}"><i></i>${escapeHtml(h.name)}</button>`).join('')}
+      </div>
+
+      <section class="hero" style="--c:${color};--ck:${checkInk(color)}">
+        <h2>${escapeHtml(habit.name)}</h2>
+        <div class="hero-stats">
+          <div><small>STREAK</small><b>${cur}</b></div>
+          <div><small>BEST</small><b>${best}</b></div>
+          <div><small>TOTAL</small><b>${total}</b></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <p class="eyebrow">OVERVIEW</p>
+        <div class="overview">
+          <div class="big">${pct(now)}%</div>
+          <div class="deltas"><span>Month ${signed(monthDelta)}</span><span>Year ${signed(yearDelta)}</span></div>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="block-head">
+          <p class="eyebrow">HABIT STRENGTH</p>
+          <div class="seg" style="--c:${color};--a:${accent(color)};--ck:${checkInk(color)}">
+            <button data-range="month" class="${statsRange === 'month' ? 'on' : ''}">Month</button>
+            <button data-range="year" class="${statsRange === 'year' ? 'on' : ''}">Year</button>
+          </div>
+        </div>
+        ${chartSvg(habit, series)}
+      </section>
+
+      <section class="block">
+        <p class="eyebrow">HISTORY</p>
+        ${calendarHtml(habit)}
+      </section>`;
+
+    const chip = statsEls.body.querySelector('.chip.on');
+    if (chip) chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  statsEls.body.addEventListener('click', (e) => {
+    const t = e.target.closest('button');
+    if (!t || t.disabled) return;
+    if (t.dataset.habit) { statsHabitId = t.dataset.habit; return renderStats(); }
+    if (t.dataset.range) { statsRange = t.dataset.range; return renderStats(); }
+    if (t.dataset.cal) {
+      calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + Number(t.dataset.cal), 1);
+      return renderStats();
+    }
+    if (t.dataset.day) {
+      const habit = state.habits.find((h) => h.id === statsHabitId);
+      if (!habit) return;
+      if (habit.done[t.dataset.day]) delete habit.done[t.dataset.day];
+      else habit.done[t.dataset.day] = true;
+      save();
+      render();
+    }
+  });
+
+  function showTab(tab, habitId) {
+    currentTab = tab;
+    if (habitId) { statsHabitId = habitId; calMonth = null; }
+    statsEls.habitsView.hidden = tab !== 'habits';
+    statsEls.view.hidden = tab !== 'stats';
+    document.querySelectorAll('.tab').forEach((b) => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on);
+    });
+    window.scrollTo(0, 0);
+    render();
+  }
+
+  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
   // ---------- Interaction ----------
 
