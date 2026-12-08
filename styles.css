@@ -155,7 +155,7 @@ h1 {
   place-items: center;
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
-.check i svg { width: 14px; height: 14px; stroke: #fff; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.check i svg { width: 14px; height: 14px; stroke: var(--ck, #fff); stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
 .check.on i { background: var(--c, var(--ink)); border-color: var(--c, var(--ink)); }
 .check.on i svg { opacity: 1; }
 .check:active i { transform: scale(0.88); }
@@ -282,7 +282,7 @@ h1 {
 
 .swatches {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 12px;
   justify-items: center;
 }

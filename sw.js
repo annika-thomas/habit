@@ -1,6 +1,6 @@
 // Network-first service worker: always fetch the latest version when online,
 // fall back to the cached copy when offline.
-const CACHE = 'habit-v2';
+const CACHE = 'habit-v3';
 const ASSETS = [
   './',
   './index.html',

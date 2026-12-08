@@ -4,13 +4,33 @@
   const STORAGE_KEY = 'habit.v1';
   const DAYS_SHOWN = 5;
   const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  // "Ocean Sunset" palette
   const COLORS = [
-    ['Black', '#000000'], ['Red', '#ff3b30'], ['Orange', '#ff9500'], ['Yellow', '#f2b705'],
-    ['Green', '#34c759'], ['Teal', '#14b8a6'], ['Blue', '#007aff'], ['Indigo', '#5856d6'],
-    ['Purple', '#af52de'], ['Pink', '#ff2d55'], ['Brown', '#a2845e'], ['Gray', '#8e8e93'],
+    ['Midnight', '#041117'], ['Deep Sea', '#265d71'], ['Teal', '#429094'], ['Seafoam', '#a1d0be'],
+    ['Sand', '#e6d8ab'], ['Marigold', '#e29f37'], ['Amber', '#bc6c27'], ['Rust', '#ad481e'],
+    ['Brick', '#9f301f'], ['Wine', '#8f2d2c'],
   ];
   const DEFAULT_COLOR = COLORS[0][1];
-  const validColor = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_COLOR);
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  // Any color not in the palette (e.g. from an older version) snaps to the closest palette color.
+  const validColor = (c) => {
+    if (typeof c !== 'string' || !/^#[0-9a-f]{6}$/i.test(c)) return DEFAULT_COLOR;
+    c = c.toLowerCase();
+    if (COLORS.some(([, p]) => p === c)) return c;
+    const [r, g, b] = rgb(c);
+    let best = DEFAULT_COLOR, bestD = Infinity;
+    for (const [, p] of COLORS) {
+      const [pr, pg, pb] = rgb(p);
+      const d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best;
+  };
+  // Light colors get a dark check mark so it stays visible.
+  const checkInk = (hex) => {
+    const [r, g, b] = rgb(hex);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 170 ? '#041117' : '#ffffff';
+  };
   const CHECK_SVG = '<svg viewBox="0 0 16 16"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
 
   const $ = (id) => document.getElementById(id);
@@ -98,7 +118,7 @@
       </div>`).join('');
 
     els.habits.innerHTML = state.habits.map((h) => `
-      <li class="habit" data-id="${h.id}" style="--c:${validColor(h.color)}">
+      <li class="habit" data-id="${h.id}" style="--c:${validColor(h.color)};--ck:${checkInk(validColor(h.color))}">
         <button class="habit-name" data-action="edit">${escapeHtml(h.name)}</button>
         <div class="checks">
           ${dates.map((d) => {
