@@ -1,6 +1,6 @@
 // Network-first service worker: always fetch the latest version when online,
 // fall back to the cached copy when offline.
-const CACHE = 'habit-v5';
+const CACHE = 'habit-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -25,14 +25,19 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  const req = event.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   event.respondWith(
-    fetch(event.request)
+    // cache: 'no-cache' makes the browser check with the server instead of using its
+    // own HTTP cache, so updates show up the next time the app is opened.
+    fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(event.request, copy));
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
         return res;
       })
-      .catch(() => caches.match(event.request, { ignoreSearch: true }))
+      .catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });

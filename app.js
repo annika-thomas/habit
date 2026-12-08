@@ -286,7 +286,7 @@
       <button class="list-btn" data-do="export">Export backup <small>.json</small></button>
       <button class="list-btn" data-do="import">Import backup</button>
       <button class="list-btn danger" data-do="reset">Delete all data</button>
-      <p class="stats">Tip: swipe right on the list to look at earlier days. Tap a habit's name to rename, reorder or delete it.</p>
+      <p class="stats">Tip: swipe right on the list to look at earlier days. Tap a habit's name to rename, reorder or delete it.<br><br>Version 6</p>
       <button class="list-btn" data-do="close" style="justify-content:center;font-weight:600;margin-top:12px">Done</button>
     `, (root) => {
       root.addEventListener('click', (e) => {
@@ -639,7 +639,21 @@
   render();
 
   // Offline support
+  // Always pick up new versions: check on launch and whenever the app comes back to the
+  // foreground, and reload once a new version has taken over.
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloading) return;
+      reloading = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+      reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   }
 })();
