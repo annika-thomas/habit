@@ -4,6 +4,13 @@
   const STORAGE_KEY = 'habit.v1';
   const DAYS_SHOWN = 5;
   const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  const COLORS = [
+    ['Black', '#000000'], ['Red', '#ff3b30'], ['Orange', '#ff9500'], ['Yellow', '#f2b705'],
+    ['Green', '#34c759'], ['Teal', '#14b8a6'], ['Blue', '#007aff'], ['Indigo', '#5856d6'],
+    ['Purple', '#af52de'], ['Pink', '#ff2d55'], ['Brown', '#a2845e'], ['Gray', '#8e8e93'],
+  ];
+  const DEFAULT_COLOR = COLORS[0][1];
+  const validColor = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : DEFAULT_COLOR);
   const CHECK_SVG = '<svg viewBox="0 0 16 16"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>';
 
   const $ = (id) => document.getElementById(id);
@@ -91,7 +98,7 @@
       </div>`).join('');
 
     els.habits.innerHTML = state.habits.map((h) => `
-      <li class="habit" data-id="${h.id}">
+      <li class="habit" data-id="${h.id}" style="--c:${validColor(h.color)}">
         <button class="habit-name" data-action="edit">${escapeHtml(h.name)}</button>
         <div class="checks">
           ${dates.map((d) => {
@@ -135,7 +142,8 @@
 
   els.backdrop.addEventListener('click', closeSheet);
 
-  function nameSheet({ title, initial = '', confirm, onSave }) {
+  function nameSheet({ title, initial = '', color = DEFAULT_COLOR, confirm, onSave }) {
+    let picked = validColor(color);
     openSheet(`
       <form id="nameForm" autocomplete="off">
         <div class="sheet-head">
@@ -145,6 +153,11 @@
         </div>
         <input class="field" id="nameInput" maxlength="60" placeholder="e.g. Read 10 pages"
                enterkeyhint="done" autocapitalize="sentences">
+        <p class="label">Color</p>
+        <div class="swatches" role="radiogroup" aria-label="Color">
+          ${COLORS.map(([n, c]) => `<button type="button" class="swatch${c === picked ? ' on' : ''}" role="radio"
+              aria-checked="${c === picked}" aria-label="${n}" data-color="${c}" style="--c:${c}"></button>`).join('')}
+        </div>
       </form>`, (root) => {
       const input = root.querySelector('#nameInput');
       const saveBtn = root.querySelector('#saveBtn');
@@ -153,11 +166,21 @@
       sync();
       input.addEventListener('input', sync);
       root.querySelector('[data-close]').addEventListener('click', closeSheet);
+      root.querySelector('.swatches').addEventListener('click', (e) => {
+        const sw = e.target.closest('.swatch');
+        if (!sw) return;
+        picked = sw.dataset.color;
+        root.querySelectorAll('.swatch').forEach((b) => {
+          const on = b === sw;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-checked', on);
+        });
+      });
       root.querySelector('#nameForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const name = input.value.trim();
         if (!name) return;
-        onSave(name);
+        onSave(name, picked);
         closeSheet();
       });
       input.focus();
@@ -168,8 +191,8 @@
     nameSheet({
       title: 'New Habit',
       confirm: 'Add',
-      onSave(name) {
-        state.habits.push({ id: uid(), name, created: key(new Date()), done: {} });
+      onSave(name, color) {
+        state.habits.push({ id: uid(), name, color, created: key(new Date()), done: {} });
         save();
         render();
       },
@@ -185,7 +208,7 @@
 
     openSheet(`
       <h2>${escapeHtml(habit.name)}</h2>
-      <button class="list-btn" data-do="rename">Rename</button>
+      <button class="list-btn" data-do="rename">Name &amp; color <span class="dot" style="--c:${validColor(habit.color)}"></span></button>
       <div class="row-actions">
         <button class="list-btn" data-do="up" ${idx === 0 ? 'disabled style="opacity:.4"' : ''}>Move up</button>
         <button class="list-btn" data-do="down" ${idx === state.habits.length - 1 ? 'disabled style="opacity:.4"' : ''}>Move down</button>
@@ -201,10 +224,11 @@
         if (action === 'close') return closeSheet();
         if (action === 'rename') {
           return nameSheet({
-            title: 'Rename',
+            title: 'Edit Habit',
             initial: habit.name,
+            color: habit.color,
             confirm: 'Save',
-            onSave(name) { habit.name = name; save(); render(); },
+            onSave(name, color) { habit.name = name; habit.color = color; save(); render(); },
           });
         }
         if (action === 'up' || action === 'down') {
@@ -290,7 +314,7 @@
       if (!data || !Array.isArray(data.habits)) throw new Error('bad file');
       data.habits = data.habits
         .filter((h) => h && typeof h.name === 'string')
-        .map((h) => ({ id: h.id || uid(), name: h.name, created: h.created, done: h.done && typeof h.done === 'object' ? h.done : {} }));
+        .map((h) => ({ id: h.id || uid(), name: h.name, color: validColor(h.color), created: h.created, done: h.done && typeof h.done === 'object' ? h.done : {} }));
       if (!confirm(`Replace your current habits with ${data.habits.length} habit(s) from this backup?`)) return;
       state = data;
       save();

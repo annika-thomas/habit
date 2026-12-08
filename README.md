@@ -15,5 +15,6 @@ use **☰ → Export backup** to save a copy.
 
 - **+** adds a habit.
 - Tap a circle to tick a day off; tap again to undo.
-- Tap a habit's name to rename, reorder, delete, or see its streak.
+- Pick a color for each habit when adding it; its check marks use that color.
+- Tap a habit's name to change its name or color, reorder, delete, or see its streak.
 - Swipe right on the list to see earlier days; tap **Habit** to jump back to today.
